@@ -6,7 +6,7 @@ def main():
     # Ищем все файлы в папке dist, которые создал PyInstaller
     dist_dir = "dist"
     if not os.path.exists(dist_dir):
-        print("Папка dist не найдена. Сборка не удалась?")
+        print("Error: dist folder not found. Build failed?")
         sys.exit(1)
 
     files_to_sign = []
@@ -16,18 +16,18 @@ def main():
             files_to_sign.append(os.path.join(dist_dir, f))
 
     if not files_to_sign:
-        print("Нет файлов для подписи.")
+        print("No files to sign.")
         sys.exit(0)
 
     # Хешируем все бинарники
-    print(f"Хеширование {len(files_to_sign)} файлов...")
+    print(f"Hashing {len(files_to_sign)} files...")
     results = [hash_file(f, "sha256") for f in files_to_sign]
 
     # Подписываем результаты
-    print("Подписание...")
+    print("Signing...")
     key_path = "my.priv"
     if not os.path.exists(key_path):
-        print(f"Ошибка: ключ {key_path} не найден!")
+        print(f"Error: key {key_path} not found!")
         sys.exit(1)
 
     sig = sign_results(results, private_key_path=key_path)
@@ -41,7 +41,7 @@ def main():
     sig_path = sums_path + ".sig.json"
     save_sig(sig_path, sig)
 
-    print(f"Успешно подписано! Созданы файлы:")
+    print(f"Successfully signed! Created files:")
     print(f"  - {sums_path}")
     print(f"  - {sig_path}")
 
