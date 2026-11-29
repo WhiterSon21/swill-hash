@@ -2,9 +2,12 @@
 import os
 import locale
 
-# Словарь переводов
+# Глобальная переменная для хранения текущего языка
+_current_lang = None
+
 TRANSLATIONS = {
     "ru": {
+        "lang_btn": "Язык:",
         "app_title": "SWILL Hash Verifier",
         "algo": "Алгоритм:",
         "threads": "Потоков:",
@@ -48,6 +51,7 @@ TRANSLATIONS = {
         "error": "Ошибка:",
     },
     "en": {
+        "lang_btn": "Language:",
         "app_title": "SWILL Hash Verifier",
         "algo": "Algorithm:",
         "threads": "Threads:",
@@ -93,14 +97,16 @@ TRANSLATIONS = {
 }
 
 def get_lang() -> str:
-    """Определяет язык: из переменной окружения или системы."""
+    global _current_lang
+    if _current_lang:
+        return _current_lang
+        
     env_lang = os.environ.get("SWILL_LANG", "").lower()
     if env_lang.startswith("ru"):
         return "ru"
     if env_lang.startswith("en"):
         return "en"
     
-    # Автоопределение по локали ОС (используем современный getlocale)
     try:
         sys_lang = locale.getlocale()[0]
         if sys_lang and sys_lang.startswith("ru"):
@@ -109,7 +115,11 @@ def get_lang() -> str:
         pass
     return "en"
 
+def set_lang(lang: str):
+    """Принудительно устанавливает язык."""
+    global _current_lang
+    _current_lang = lang
+
 def t(key: str) -> str:
-    """Возвращает перевод по ключу."""
     lang = get_lang()
     return TRANSLATIONS.get(lang, TRANSLATIONS["en"]).get(key, key)

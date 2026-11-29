@@ -7,7 +7,7 @@ import threading
 import tkinter as tk
 from tkinter import ttk, filedialog
 from . import __version__, __author__
-from .i18n import t
+from .i18n import t, set_lang, get_lang
 from .core import hash_file, HashResult, write_sums_file, HAS_FILE_DIGEST
 
 ALGOS = ["md5", "sha1", "sha224", "sha256", "sha384", "sha512",
@@ -61,6 +61,10 @@ class App(tk.Tk):
         self._apply_theme()
 
     def _build(self):
+        # Очищаем окно перед перерисовкой (для смены языка)
+        for widget in self.winfo_children():
+            widget.destroy()
+
         top = ttk.Frame(self, padding=8)
         top.pack(fill="x")
 
@@ -77,6 +81,13 @@ class App(tk.Tk):
         ttk.Label(top, text=t("expected")).pack(side="left", padx=(12, 4))
         self.expected_var = tk.StringVar()
         ttk.Entry(top, textvariable=self.expected_var, width=42).pack(side="left")
+
+        # --- Переключатель языка ---
+        ttk.Label(top, text=t("lang_btn")).pack(side="right", padx=(12, 4))
+        self.lang_var = tk.StringVar(value=get_lang().upper())
+        lang_cb = ttk.Combobox(top, textvariable=self.lang_var, values=["EN", "RU"], state="readonly", width=5)
+        lang_cb.pack(side="right")
+        lang_cb.bind("<<ComboboxSelected>>", self._change_lang)
 
         fbar = ttk.Frame(self, padding=(8, 0))
         fbar.pack(fill="x")
@@ -136,6 +147,18 @@ class App(tk.Tk):
             value=f"{t('ready')} v{__version__} by {__author__} | file_digest: {'yes' if HAS_FILE_DIGEST else 'no'}")
         ttk.Label(self, textvariable=self.status_var, anchor="w",
                   padding=(10, 4)).pack(fill="x")
+        
+        # Применяем тему и восстанавливаем список файлов после перерисовки
+        self._apply_theme()
+        self.refresh()
+
+    def _change_lang(self, event=None):
+        """Вызывается при смене языка в выпадающем списке."""
+        new_lang = self.lang_var.get().lower()
+        set_lang(new_lang)
+        # Перерисовываем интерфейс
+        self.title(f"{t('app_title')} v{__version__} — {__author__}")
+        self._build()
 
     def _bind_keys(self):
         self.bind("<Control-o>", lambda e: self.add_files())
@@ -167,7 +190,8 @@ class App(tk.Tk):
         self.paths.clear()
         self.results.clear()
         self.refresh()
-        self.progress["value"] = 0
+        if hasattr(self, 'progress'):
+            self.progress["value"] = 0
 
     def remove_selected(self):
         sel = set(self.tree.selection())
