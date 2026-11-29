@@ -89,9 +89,10 @@ def cmd_hash(args) -> int:
             "speed_bps": r.speed_bps, "error": r.error,
         } for r in results]
         print(json.dumps(data, ensure_ascii=False, indent=2))
-    elif not args.quiet:
+    else:
         for r in results:
             tag = "ok" if r.status == "OK" else "bad"
+            # Всегда выводим результат, даже в тихом режиме (убрали elif not args.quiet)
             print(f"{colored(r.status, tag):<8} {r.digest}  {r.path}")
     return EXIT_OK
 
