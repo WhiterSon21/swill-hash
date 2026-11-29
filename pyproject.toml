@@ -27,7 +27,7 @@ dnd = ["tkinterdnd2", "pyperclip"]
 watch = ["watchdog"]
 color = ["colorama>=0.4"]
 sign = ["cryptography>=42"]
-dev = ["pytest", "pyinstaller"]
+dev = ["pytest", "pyinstaller", "cryptography>=42"]
 
 [project.urls]
 Homepage = "https://github.com/WhiterSon21/swill-hash"
