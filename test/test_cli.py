@@ -14,7 +14,9 @@ def test_cli_hash_prints_digest(sample, capsys):
     rc = main(["hash", sample, "-q"])
     assert rc == 0
     out = capsys.readouterr().out
-    assert hashlib.sha256(b"hello swill cli").hexdigest() in out
+    expected = hashlib.sha256(b"hello swill cli").hexdigest()
+    # Ищем хеш в выводе, игнорируя префиксы статуса
+    assert expected in out
 
 
 def test_cli_hash_writes_sums(sample, tmp_path):
