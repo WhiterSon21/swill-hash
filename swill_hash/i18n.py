@@ -100,9 +100,9 @@ def get_lang() -> str:
     if env_lang.startswith("en"):
         return "en"
     
-    # Автоопределение по локали ОС
+    # Автоопределение по локали ОС (используем современный getlocale)
     try:
-        sys_lang, _ = locale.getdefaultlocale()
+        sys_lang = locale.getlocale()[0]
         if sys_lang and sys_lang.startswith("ru"):
             return "ru"
     except Exception:
