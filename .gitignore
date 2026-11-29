@@ -1,0 +1,25 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+*.spec
+.venv/
+venv/
+.env
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# --- OS ---
+*.log
+.DS_Store
+Thumbs.db
+
+# --- SWILL security & test artifacts ---
+*.priv
+*.sig.json
+*.sha256
+sums.txt
+test.txt
