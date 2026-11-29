@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "swill-hash"
+version = "1.0.0"
+description = "SWILL Hash Verifier — быстрый CLI+GUI хеш-верификатор"
+authors = [{ name = "WhiterSon21" }]
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.9"
+dependencies = []
+keywords = ["hash", "checksum", "sha256", "md5", "blake2", "cli", "gui", "verifier"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Environment :: Console",
+    "Environment :: X11 Applications :: Qt",
+    "Topic :: Security :: Cryptography",
+    "Topic :: Utilities",
+]
+
+[project.optional-dependencies]
+qt = ["PySide6>=6.6"]
+dnd = ["tkinterdnd2", "pyperclip"]
+watch = ["watchdog"]
+color = ["colorama>=0.4"]
+sign = ["cryptography>=42"]
+dev = ["pytest", "pyinstaller"]
+
+[project.urls]
+Homepage = "https://github.com/WhiterSon21/swill-hash"
+Repository = "https://github.com/WhiterSon21/swill-hash"
+Issues = "https://github.com/WhiterSon21/swill-hash/issues"
+
+[project.scripts]
+swill-hash = "swill_hash.cli:main"
+
+[project.gui-scripts]
+swill-hash-gui = "swill_hash.cli:_launch_gui"
+
+[tool.setuptools.packages.find]
+include = ["swill_hash*"]
+
+[tool.setuptools.package-data]
+swill_hash = ["py.typed"]
