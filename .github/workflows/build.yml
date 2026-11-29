@@ -41,17 +41,6 @@ jobs:
       - name: Build binary
         run: pyinstaller --onefile --name swill-hash --collect-submodules swill_hash run.py
         
-      - name: Create Private Key for Signing
-        shell: bash
-        env:
-          SWILL_PRIVATE_KEY: ${{ secrets.SWILL_PRIVATE_KEY }}
-        run: |
-          echo "$SWILL_PRIVATE_KEY" > my.priv
-          ls -la my.priv
-          
-      - name: Sign artifacts
-        run: python sign_release.py
-        
       - uses: actions/upload-artifact@v4
         with:
           name: swill-hash-${{ matrix.os }}
@@ -63,10 +52,31 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      
+      # Скачиваем все бинарники в одну папку dist
       - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
+          
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install . cryptography
+        
+      # Восстанавливаем ключ
+      - name: Create Private Key for Signing
+        shell: bash
+        env:
+          SWILL_PRIVATE_KEY: ${{ secrets.SWILL_PRIVATE_KEY }}
+        run: |
+          echo "$SWILL_PRIVATE_KEY" > my.priv
+          
+      # Запускаем подпись уже для ВСЕХ скачанных файлов
+      - name: Sign artifacts
+        run: python sign_release.py
+        
+      # Публикуем релиз с подписанными файлами
       - uses: softprops/action-gh-release@v2
         with:
           files: dist/*
