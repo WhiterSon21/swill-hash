@@ -6,6 +6,7 @@ import json
 import glob
 import time
 from . import __version__, __author__
+from .i18n import t
 from .core import (
     hash_file, hash_many, parse_sums_file, write_sums_file,
     sign_results, verify_results, filter_paths,
@@ -13,13 +14,11 @@ from .core import (
     HashResult, colored, _OPENSSL_FAST, _HAVE_FADVISE, _HAVE_CRYPTO,
 )
 
-
 EXIT_OK = 0
 EXIT_MISMATCH = 1
 EXIT_USAGE = 2
 EXIT_IO = 3
 EXIT_INTERRUPTED = 130
-
 
 def _collect(paths, excludes, follow, min_size, max_size, dry_run, root):
     raw: list[str] = []
@@ -44,29 +43,25 @@ def _collect(paths, excludes, follow, min_size, max_size, dry_run, root):
                             min_size=min_size, max_size=max_size,
                             follow_symlinks=follow)
     if dry_run:
-        print(f"[dry-run] Файлов после фильтрации: {len(filtered)}")
+        print(f"[dry-run] Files after filter: {len(filtered)}")
         for p in filtered:
             print(f"  {p}")
     return filtered
 
-
 def _progress_printer():
-    start = time.time()
-
     def cb(r: HashResult):
         sp = r.speed_bps / 1024 / 1024
         tag = "ok" if r.status == "OK" else "bad"
-        line = f"\r{colored(r.status, tag):<8} {r.digest[:16]}… {sp:>7.1f} МБ/с {r.path[:60]}"
+        line = f"\r{colored(r.status, tag):<8} {r.digest[:16]}… {sp:>7.1f} MB/s {r.path[:60]}"
         sys.stderr.write(line.ljust(120))
         sys.stderr.flush()
     return cb
-
 
 def cmd_hash(args) -> int:
     paths = _collect(args.paths, args.exclude or [], args.follow_symlinks,
                      args.min_size, args.max_size, args.dry_run, args.root)
     if not paths:
-        print("Нет файлов.", file=sys.stderr)
+        print(t("no_files"), file=sys.stderr)
         return EXIT_USAGE
     if args.dry_run:
         return EXIT_OK
@@ -80,12 +75,12 @@ def cmd_hash(args) -> int:
 
     if args.output:
         write_sums_file(args.output, results)
-        print(f"Записано: {args.output}", file=sys.stderr)
+        print(f"{t('written')} {args.output}", file=sys.stderr)
     if args.sign:
         sig = sign_results(results, private_key_path=args.key)
         sig_path = (args.output or "results") + ".sig.json"
         save_sig(sig_path, sig)
-        print(f"Подпись ({sig['scheme']}): {sig_path}", file=sys.stderr)
+        print(f"{t('signature')} ({sig['scheme']}): {sig_path}", file=sys.stderr)
 
     if args.json:
         data = [{
@@ -100,7 +95,6 @@ def cmd_hash(args) -> int:
             print(f"{colored(r.status, tag):<8} {r.digest}  {r.path}")
     return EXIT_OK
 
-
 def cmd_check(args) -> int:
     try:
         sums = parse_sums_file(args.sums_file)
@@ -108,7 +102,7 @@ def cmd_check(args) -> int:
         print(str(e), file=sys.stderr)
         return EXIT_IO
     if not sums:
-        print("Файл sums пуст или не распознан.", file=sys.stderr)
+        print("Sums file is empty or unrecognized.", file=sys.stderr)
         return EXIT_USAGE
 
     paths = list(sums.keys())
@@ -126,29 +120,27 @@ def cmd_check(args) -> int:
         if r.status != "OK":
             print(f"{colored(r.status, 'bad')}: {r.path}", file=sys.stderr)
 
-    summary = f"OK: {ok} | Несовпадений: {bad} | Ошибок: {err}"
+    summary = f"{t('ok_count')}: {ok} | {t('mismatch_count')}: {bad} | {t('error_count')}: {err}"
     print(colored(summary, "ok" if bad == 0 and err == 0 else "warn"))
 
-    # Проверка подписи, если запрошена
     if args.verify_sig:
         sig_path = args.sums_file + ".sig.json"
         if not os.path.isfile(sig_path):
-            print(f"Подпись не найдена: {sig_path}", file=sys.stderr)
+            print(f"{t('signature')} not found: {sig_path}", file=sys.stderr)
             return EXIT_IO
         sig_data = load_sig(sig_path)
         try:
             valid = verify_results(results, sig_data, public_key_path=args.pub)
         except Exception as e:
-            print(f"Ошибка проверки подписи: {e}", file=sys.stderr)
+            print(f"{t('signature')} {t('error')} {e}", file=sys.stderr)
             return EXIT_IO
         if valid:
-            print(colored("Подпись: ВЕРНА", "ok"))
+            print(colored(f"{t('signature')}: TRUE", "ok"))
         else:
-            print(colored("Подпись: ПОДДЕЛАНА", "bad"))
+            print(colored(f"{t('signature')}: FALSE", "bad"))
             return EXIT_MISMATCH
 
     return EXIT_OK if bad == 0 and err == 0 else EXIT_MISMATCH
-
 
 def cmd_selftest(args) -> int:
     import tempfile, hashlib
@@ -161,12 +153,10 @@ def cmd_selftest(args) -> int:
         assert r.digest == hashlib.sha256(b"SWILL self-test payload").hexdigest()
         print(colored(
             f"selftest: OK | openssl_fast={bool(_OPENSSL_FAST)} | "
-            f"fadvise={_HAVE_FADVISE} | crypto={_HAVE_CRYPTO}",
-            "ok"))
+            f"fadvise={_HAVE_FADVISE} | crypto={_HAVE_CRYPTO}", "ok"))
         return EXIT_OK
     finally:
         os.unlink(tmp)
-
 
 def cmd_speedtest(args) -> int:
     import tempfile
@@ -174,17 +164,16 @@ def cmd_speedtest(args) -> int:
         f.write(os.urandom(args.size * 1024 * 1024))
         tmp = f.name
     try:
-        print(f"Размер: {args.size} МБ | CPU: {os.cpu_count()} | "
+        print(f"Size: {args.size} MB | CPU: {os.cpu_count()} | "
               f"openssl_fast={bool(_OPENSSL_FAST)}\n")
-        print(f"{'Алгоритм':<12} {'Время':>10} {'Скорость':>14}")
+        print(f"{'Algorithm':<12} {'Time':>10} {'Speed':>14}")
         print("-" * 42)
         for algo in ["md5", "sha1", "sha256", "sha512", "sha3_256", "blake2b", "blake2s"]:
             r = hash_file(tmp, algo)
-            print(f"{algo:<12} {r.elapsed:>8.3f} с {r.speed_bps/1024/1024:>10.1f} МБ/с")
+            print(f"{algo:<12} {r.elapsed:>8.3f} s {r.speed_bps/1024/1024:>10.1f} MB/s")
         return EXIT_OK
     finally:
         os.unlink(tmp)
-
 
 def cmd_keygen(args) -> int:
     try:
@@ -192,10 +181,9 @@ def cmd_keygen(args) -> int:
     except RuntimeError as e:
         print(str(e), file=sys.stderr)
         return EXIT_USAGE
-    print(colored(f"Приватный: {priv} (хранить секретно)", "warn"))
-    print(colored(f"Публичный: {pub} (можно распространять)", "ok"))
+    print(colored(f"Private: {priv}", "warn"))
+    print(colored(f"Public: {pub}", "ok"))
     return EXIT_OK
-
 
 def _launch_gui(*a, **kw):
     try:
@@ -204,7 +192,6 @@ def _launch_gui(*a, **kw):
     except ImportError:
         from .gui_tk import run as run_tk
         run_tk()
-
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(
@@ -226,35 +213,32 @@ def main(argv=None) -> int:
     common.add_argument("-q", "--quiet", action="store_true")
     common.add_argument("--json", action="store_true")
 
-    ph = sub.add_parser("hash", help="Вычислить хеши", parents=[common])
+    ph = sub.add_parser("hash", help="Compute hashes", parents=[common])
     ph.add_argument("paths", nargs="+")
     ph.add_argument("-o", "--output")
     ph.add_argument("-s", "--sign", action="store_true")
-    ph.add_argument("--key", default=None,
-                    help="Путь к приватному ключу Ed25519 (если установлен cryptography)")
+    ph.add_argument("--key", default=None)
     ph.set_defaults(func=cmd_hash)
 
-    pc = sub.add_parser("check", help="Проверить по sums-файлу", parents=[common])
+    pc = sub.add_parser("check", help="Check against sums file", parents=[common])
     pc.add_argument("sums_file")
-    pc.add_argument("--verify-sig", action="store_true",
-                    help="Проверить подпись sums-файла")
-    pc.add_argument("--pub", default=None,
-                    help="Публичный ключ Ed25519 для проверки подписи")
+    pc.add_argument("--verify-sig", action="store_true")
+    pc.add_argument("--pub", default=None)
     pc.set_defaults(func=cmd_check)
 
-    pt = sub.add_parser("selftest", help="Встроенный тест")
+    pt = sub.add_parser("selftest", help="Run internal tests")
     pt.set_defaults(func=cmd_selftest)
 
-    ps = sub.add_parser("speedtest", help="Бенчмарк")
+    ps = sub.add_parser("speedtest", help="Benchmark")
     ps.add_argument("--size", type=int, default=100)
     ps.set_defaults(func=cmd_speedtest)
 
-    pk = sub.add_parser("keygen", help="Сгенерировать Ed25519 пару ключей")
-    pk.add_argument("priv", help="Путь для приватного ключа (PEM)")
-    pk.add_argument("pub", help="Путь для публичного ключа (PEM)")
+    pk = sub.add_parser("keygen", help="Generate Ed25519 keypair")
+    pk.add_argument("priv", help="Private key path")
+    pk.add_argument("pub", help="Public key path")
     pk.set_defaults(func=cmd_keygen)
 
-    pg = sub.add_parser("gui", help="Запустить GUI")
+    pg = sub.add_parser("gui", help="Launch GUI")
     pg.set_defaults(func=lambda a: _launch_gui())
 
     try:
@@ -269,14 +253,14 @@ def main(argv=None) -> int:
     try:
         return args.func(args)
     except KeyboardInterrupt:
-        print("\nПрервано.", file=sys.stderr)
+        print(f"\n{t('interrupted')}", file=sys.stderr)
         return EXIT_INTERRUPTED
     except FileNotFoundError as e:
-        print(f"Не найден файл: {e}", file=sys.stderr)
+        print(f"{t('not_found')} {e}", file=sys.stderr)
         return EXIT_IO
     except PermissionError as e:
-        print(f"Нет доступа: {e}", file=sys.stderr)
+        print(f"{t('no_access')} {e}", file=sys.stderr)
         return EXIT_IO
     except Exception as e:
-        print(f"Ошибка: {e}", file=sys.stderr)
+        print(f"{t('error')} {e}", file=sys.stderr)
         return EXIT_IO

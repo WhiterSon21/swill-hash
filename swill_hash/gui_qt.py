@@ -9,8 +9,8 @@ from PySide6.QtWidgets import (
     QProgressBar, QLabel, QFileDialog, QHeaderView, QSpinBox,
 )
 from . import __version__, __author__
+from .i18n import t
 from .core import hash_many, HashResult
-
 
 class Worker(QThread):
     progress = Signal(object)
@@ -26,11 +26,10 @@ class Worker(QThread):
                             expected_map=self.expected)
         self.finished_all.emit(results)
 
-
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle(f"SWILL Hash Verifier v{__version__} (Qt)")
+        self.setWindowTitle(f"{t('app_title')} v{__version__} (Qt)")
         self.resize(1100, 700)
         self.paths = []
         self._build()
@@ -41,26 +40,28 @@ class MainWindow(QMainWindow):
         v = QVBoxLayout(root)
 
         top = QHBoxLayout()
-        top.addWidget(QLabel("Алгоритм:"))
+        top.addWidget(QLabel(t("algo")))
         self.algo = QComboBox()
         self.algo.addItems(["md5", "sha1", "sha256", "sha512", "sha3_256", "blake2b", "blake2s"])
         top.addWidget(self.algo)
-        top.addWidget(QLabel("Потоков:"))
+        top.addWidget(QLabel(t("threads")))
         self.workers = QSpinBox()
         self.workers.setRange(1, 32)
         self.workers.setValue(4)
         top.addWidget(self.workers)
-        top.addWidget(QPushButton("+ Файлы", clicked=self.add_files))
-        top.addWidget(QPushButton("+ Папка", clicked=self.add_folder))
-        top.addWidget(QPushButton("Очистить", clicked=self.clear))
-        top.addWidget(QLabel("Эталон:"))
+        top.addWidget(QPushButton(t("add_files"), clicked=self.add_files))
+        top.addWidget(QPushButton(t("add_folder"), clicked=self.add_folder))
+        top.addWidget(QPushButton(t("clear"), clicked=self.clear))
+        top.addWidget(QLabel(t("expected")))
         self.expected = QLineEdit()
         self.expected.setMinimumWidth(300)
         top.addWidget(self.expected, 1)
         v.addLayout(top)
 
         self.table = QTableWidget(0, 6)
-        self.table.setHorizontalHeaderLabels(["Файл", "Размер", "Алгоритм", "Хеш", "Статус", "Время"])
+        self.table.setHorizontalHeaderLabels([
+            t("file"), t("size"), t("algo"), t("hash"), t("status"), t("time")
+        ])
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
         self.table.horizontalHeader().setSectionResizeMode(3, QHeaderView.Stretch)
         v.addWidget(self.table, 1)
@@ -68,20 +69,20 @@ class MainWindow(QMainWindow):
         self.progress = QProgressBar()
         v.addWidget(self.progress)
         btns = QHBoxLayout()
-        btns.addWidget(QPushButton("▶ Проверить", clicked=self.start))
-        btns.addWidget(QPushButton("Экспорт CSV", clicked=self.export))
+        btns.addWidget(QPushButton(t("run"), clicked=self.start))
+        btns.addWidget(QPushButton(t("export_csv"), clicked=self.export))
         v.addLayout(btns)
-        self.status = QLabel(f"Готов. v{__version__} by {__author__}")
+        self.status = QLabel(f"{t('ready')} v{__version__} by {__author__}")
         v.addWidget(self.status)
 
     def add_files(self):
-        for p in QFileDialog.getOpenFileNames(self, "Файлы")[0]:
+        for p in QFileDialog.getOpenFileNames(self, t("add_files"))[0]:
             if p not in self.paths:
                 self.paths.append(p)
         self._refill()
 
     def add_folder(self):
-        d = QFileDialog.getExistingDirectory(self, "Папка")
+        d = QFileDialog.getExistingDirectory(self, t("add_folder"))
         if d:
             for root, _, names in os.walk(d):
                 for n in names:
@@ -125,7 +126,7 @@ class MainWindow(QMainWindow):
                 self.table.setItem(i, 2, QTableWidgetItem(r.algo))
                 self.table.setItem(i, 3, QTableWidgetItem(r.digest))
                 self.table.setItem(i, 4, QTableWidgetItem(r.status))
-                self.table.setItem(i, 5, QTableWidgetItem(f"{r.elapsed:.2f} с"))
+                self.table.setItem(i, 5, QTableWidgetItem(f"{r.elapsed:.2f} s"))
                 color = {"OK": "#39c26a", "MISMATCH": "#e5534b", "ERROR": "#d29922"}.get(r.status)
                 if color:
                     for c in (4, 3):
@@ -137,10 +138,10 @@ class MainWindow(QMainWindow):
         bad = sum(1 for r in results if r.status == "MISMATCH")
         err = sum(1 for r in results if r.status == "ERROR")
         self.progress.setValue(100)
-        self.status.setText(f"Готово. OK: {ok} | Несовпадений: {bad} | Ошибок: {err}")
+        self.status.setText(f"{t('done')} {t('ok_count')}: {ok} | {t('mismatch_count')}: {bad} | {t('error_count')}: {err}")
 
     def export(self):
-        p, _ = QFileDialog.getSaveFileName(self, "Экспорт CSV", filter="CSV (*.csv)")
+        p, _ = QFileDialog.getSaveFileName(self, t("export_csv"), filter="CSV (*.csv)")
         if not p:
             return
         with open(p, "w", newline="", encoding="utf-8") as f:
@@ -151,8 +152,7 @@ class MainWindow(QMainWindow):
                     self.table.item(r, c).text() if self.table.item(r, c) else ""
                     for c in (0, 2, 3, 4)
                 ])
-        self.status.setText(f"Экспортировано: {p}")
-
+        self.status.setText(f"{t('exported')} {p}")
 
 def run():
     app = QApplication.instance() or QApplication([])

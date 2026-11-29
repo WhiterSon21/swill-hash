@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python: ["3.9", "3.11", "3.12"]
+        python: ["3.10", "3.11", "3.12"] # Убрали 3.9, так как она удалена из ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -32,7 +32,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install pyinstaller .
-           - name: Build binary
+      - name: Build binary
         run: pyinstaller --onefile --name swill-hash --collect-submodules swill_hash run.py
       - uses: actions/upload-artifact@v4
         with:

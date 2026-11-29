@@ -7,11 +7,11 @@ import threading
 import tkinter as tk
 from tkinter import ttk, filedialog
 from . import __version__, __author__
+from .i18n import t
 from .core import hash_file, HashResult, write_sums_file, HAS_FILE_DIGEST
 
 ALGOS = ["md5", "sha1", "sha224", "sha256", "sha384", "sha512",
          "sha3_256", "sha3_512", "blake2b", "blake2s"]
-
 
 def _fmt_size(n: int) -> str:
     if n is None or n < 0:
@@ -22,11 +22,10 @@ def _fmt_size(n: int) -> str:
         n /= 1024
     return f"{n:.1f} PB"
 
-
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title(f"SWILL Hash Verifier v{__version__} (Tk) — {__author__}")
+        self.title(f"{t('app_title')} v{__version__} — {__author__}")
         self.geometry("1150x700")
         self.minsize(900, 560)
 
@@ -35,8 +34,8 @@ class App(tk.Tk):
         self.worker: threading.Thread | None = None
         self.stop_flag = False
         self.pause_flag = False
-
         self._theme_dark = True
+
         self._apply_theme()
         self._build()
         self._bind_keys()
@@ -65,30 +64,30 @@ class App(tk.Tk):
         top = ttk.Frame(self, padding=8)
         top.pack(fill="x")
 
-        ttk.Label(top, text="Алгоритм:").pack(side="left")
+        ttk.Label(top, text=t("algo")).pack(side="left")
         self.algo_var = tk.StringVar(value="sha256")
         ttk.Combobox(top, textvariable=self.algo_var, values=ALGOS,
                      state="readonly", width=12).pack(side="left", padx=(4, 12))
 
-        ttk.Button(top, text="+ Файлы", command=self.add_files).pack(side="left", padx=2)
-        ttk.Button(top, text="+ Папка", command=self.add_folder).pack(side="left", padx=2)
-        ttk.Button(top, text="Очистить", command=self.clear).pack(side="left", padx=2)
-        ttk.Button(top, text="Тема", command=self._toggle_theme).pack(side="left", padx=2)
+        ttk.Button(top, text=t("add_files"), command=self.add_files).pack(side="left", padx=2)
+        ttk.Button(top, text=t("add_folder"), command=self.add_folder).pack(side="left", padx=2)
+        ttk.Button(top, text=t("clear"), command=self.clear).pack(side="left", padx=2)
+        ttk.Button(top, text=t("theme"), command=self._toggle_theme).pack(side="left", padx=2)
 
-        ttk.Label(top, text="Эталон:").pack(side="left", padx=(12, 4))
+        ttk.Label(top, text=t("expected")).pack(side="left", padx=(12, 4))
         self.expected_var = tk.StringVar()
         ttk.Entry(top, textvariable=self.expected_var, width=42).pack(side="left")
 
         fbar = ttk.Frame(self, padding=(8, 0))
         fbar.pack(fill="x")
-        ttk.Label(fbar, text="Поиск:").pack(side="left")
+        ttk.Label(fbar, text=t("search")).pack(side="left")
         self.search_var = tk.StringVar()
         self.search_var.trace_add("write", lambda *_: self.refresh())
         ttk.Entry(fbar, textvariable=self.search_var, width=30).pack(side="left", padx=4)
-        ttk.Label(fbar, text="Статус:").pack(side="left", padx=(12, 2))
-        self.filter_var = tk.StringVar(value="все")
+        ttk.Label(fbar, text=t("status")).pack(side="left", padx=(12, 2))
+        self.filter_var = tk.StringVar(value=t("all"))
         cb = ttk.Combobox(fbar, textvariable=self.filter_var,
-                          values=["все", "OK", "MISMATCH", "ERROR", "—"],
+                          values=[t("all"), "OK", "MISMATCH", "ERROR", "—"],
                           state="readonly", width=12)
         cb.pack(side="left")
         cb.bind("<<ComboboxSelected>>", lambda e: self.refresh())
@@ -97,16 +96,16 @@ class App(tk.Tk):
         mid.pack(fill="both", expand=True)
         cols = ("file", "size", "algo", "hash", "status", "time", "speed")
         self.tree = ttk.Treeview(mid, columns=cols, show="headings", selectmode="extended")
-        for c, (t, w, a) in {
-            "file": ("Файл", 300, "w"),
-            "size": ("Размер", 90, "e"),
-            "algo": ("Алгоритм", 90, "center"),
-            "hash": ("Хеш", 380, "w"),
-            "status": ("Статус", 100, "center"),
-            "time": ("Время", 80, "center"),
-            "speed": ("Скорость", 90, "center"),
+        for c, (t_key, w, a) in {
+            "file": ("file", 300, "w"),
+            "size": ("size", 90, "e"),
+            "algo": ("algo", 90, "center"),
+            "hash": ("hash", 380, "w"),
+            "status": ("status", 100, "center"),
+            "time": ("time", 80, "center"),
+            "speed": ("speed", 90, "center"),
         }.items():
-            self.tree.heading(c, text=t, command=lambda col=c: self.sort_by(col))
+            self.tree.heading(c, text=t(t_key), command=lambda col=c: self.sort_by(col))
             self.tree.column(c, width=w, anchor=a)
         self.tree.tag_configure("ok", foreground="#39c26a")
         self.tree.tag_configure("mismatch", foreground="#e5534b")
@@ -127,14 +126,14 @@ class App(tk.Tk):
         btm.pack(fill="x")
         self.progress = ttk.Progressbar(btm, mode="determinate")
         self.progress.pack(side="left", fill="x", expand=True, padx=(0, 8))
-        ttk.Button(btm, text="▶ Проверить", command=self.start).pack(side="left", padx=2)
-        ttk.Button(btm, text="⏸ Пауза", command=self.toggle_pause).pack(side="left", padx=2)
-        ttk.Button(btm, text="⏹ Стоп", command=self.stop).pack(side="left", padx=2)
-        ttk.Button(btm, text="CSV", command=self.export_csv).pack(side="left", padx=2)
-        ttk.Button(btm, text="Sums", command=self.export_sums).pack(side="left", padx=2)
+        ttk.Button(btm, text=t("run"), command=self.start).pack(side="left", padx=2)
+        ttk.Button(btm, text=t("pause"), command=self.toggle_pause).pack(side="left", padx=2)
+        ttk.Button(btm, text=t("stop"), command=self.stop).pack(side="left", padx=2)
+        ttk.Button(btm, text=t("export_csv"), command=self.export_csv).pack(side="left", padx=2)
+        ttk.Button(btm, text=t("export_sums"), command=self.export_sums).pack(side="left", padx=2)
 
         self.status_var = tk.StringVar(
-            value=f"Готов. v{__version__} by {__author__} | file_digest: {'да' if HAS_FILE_DIGEST else 'нет'}")
+            value=f"{t('ready')} v{__version__} by {__author__} | file_digest: {'yes' if HAS_FILE_DIGEST else 'no'}")
         ttk.Label(self, textvariable=self.status_var, anchor="w",
                   padding=(10, 4)).pack(fill="x")
 
@@ -148,13 +147,13 @@ class App(tk.Tk):
         self.bind("<Delete>", lambda e: self.remove_selected())
 
     def add_files(self):
-        for p in filedialog.askopenfilenames(title="Файлы"):
+        for p in filedialog.askopenfilenames(title=t("add_files")):
             if p not in self.paths:
                 self.paths.append(p)
         self.refresh()
 
     def add_folder(self):
-        d = filedialog.askdirectory(title="Папка")
+        d = filedialog.askdirectory(title=t("add_folder"))
         if not d:
             return
         for root, _, names in os.walk(d):
@@ -185,7 +184,7 @@ class App(tk.Tk):
         if needle and needle not in p.lower():
             return False
         f = self.filter_var.get()
-        if f != "все":
+        if f != t("all"):
             r = self.results.get(p)
             if not r or r.status != f:
                 return False
@@ -204,7 +203,7 @@ class App(tk.Tk):
             if r:
                 tag = {"OK": "ok", "MISMATCH": "mismatch", "ERROR": "error"}.get(r.status, "")
                 vals = (p, size, r.algo, r.digest, r.status,
-                        f"{r.elapsed:.2f} с" if r.elapsed else "",
+                        f"{r.elapsed:.2f} s" if r.elapsed else "",
                         f"{r.speed_bps / 1024 / 1024:.1f} MB/s" if r.speed_bps else "")
             else:
                 tag, vals = "", (p, size, "", "", "—", "", "")
@@ -267,12 +266,12 @@ class App(tk.Tk):
         ok = sum(1 for r in self.results.values() if r.status == "OK")
         bad = sum(1 for r in self.results.values() if r.status == "MISMATCH")
         err = sum(1 for r in self.results.values() if r.status == "ERROR")
-        self.status_var.set(f"Готово. OK: {ok} | Несовпадений: {bad} | Ошибок: {err}")
+        self.status_var.set(f"{t('done')} {t('ok_count')}: {ok} | {t('mismatch_count')}: {bad} | {t('error_count')}: {err}")
 
     def toggle_pause(self):
         if self.worker and self.worker.is_alive():
             self.pause_flag = not self.pause_flag
-            self.status_var.set("Пауза" if self.pause_flag else "Продолжение…")
+            self.status_var.set(t("paused") if self.pause_flag else t("resumed"))
 
     def stop(self):
         self.stop_flag = True
@@ -283,10 +282,10 @@ class App(tk.Tk):
             return
         self.tree.selection_set(iid)
         m = tk.Menu(self, tearoff=0)
-        m.add_command(label="Копировать хеш", command=self.copy_hash)
-        m.add_command(label="Копировать путь", command=self.copy_path)
+        m.add_command(label=t("copy_hash"), command=self.copy_hash)
+        m.add_command(label=t("copy_path"), command=self.copy_path)
         m.add_separator()
-        m.add_command(label="Удалить", command=self.remove_selected)
+        m.add_command(label=t("remove"), command=self.remove_selected)
         m.post(event.x_root, event.y_root)
 
     def _sel_path(self):
@@ -300,7 +299,7 @@ class App(tk.Tk):
     def _clip(self, text):
         self.clipboard_clear()
         self.clipboard_append(text)
-        self.status_var.set("Скопировано.")
+        self.status_var.set(t("copied"))
 
     def copy_hash(self):
         p = self._sel_path()
@@ -325,7 +324,7 @@ class App(tk.Tk):
             w.writerow(["file", "algo", "hash", "status", "time", "speed_bps"])
             for p, r in self.results.items():
                 w.writerow([p, r.algo, r.digest, r.status, f"{r.elapsed:.4f}", f"{r.speed_bps:.1f}"])
-        self.status_var.set(f"Экспорт: {path}")
+        self.status_var.set(f"{t('exported')} {path}")
 
     def export_sums(self):
         if not self.results:
@@ -334,12 +333,10 @@ class App(tk.Tk):
         if not path:
             return
         write_sums_file(path, self.results.values())
-        self.status_var.set(f"Sums: {path}")
-
+        self.status_var.set(f"{t('sums_saved')} {path}")
 
 def run():
     App().mainloop()
-
 
 if __name__ == "__main__":
     run()
