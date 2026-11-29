@@ -32,8 +32,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install pyinstaller .
-      - name: Build binary
-        run: pyinstaller --onefile --name swill-hash --collect-submodules swill_hash swill_hash/__main__.py
+           - name: Build binary
+        run: pyinstaller --onefile --name swill-hash --collect-submodules swill_hash run.py
       - uses: actions/upload-artifact@v4
         with:
           name: swill-hash-${{ matrix.os }}
